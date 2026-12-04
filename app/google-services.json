@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "83537007678",
+    "project_id": "idlefactory-35915",
+    "storage_bucket": "idlefactory-35915.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83537007678:android:f88e82c095ffaef2da6d6f",
+        "android_client_info": {
+          "package_name": "com.example.idlefactory"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD50rjtGCDldn06tFt5FT7LKO8XekLnjBg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
