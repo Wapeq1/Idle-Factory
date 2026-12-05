@@ -18,29 +18,31 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
 
     fun submit(create: Boolean) {
         if (email.isBlank() || password.isBlank()) {
-            error = "Remplissez les deux champs"
+            error = "Please fill in both fields"
             return
         }
         val auth = Firebase.auth
         val task = if (create) auth.createUserWithEmailAndPassword(email.trim(), password)
         else auth.signInWithEmailAndPassword(email.trim(), password)
         task.addOnSuccessListener { onLoggedIn() }
-            .addOnFailureListener { error = it.localizedMessage ?: "Erreur" }
+            .addOnFailureListener { error = it.localizedMessage ?: "Something went wrong" }
     }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        OutlinedTextField(email, { email = it }, label = { Text("E-mail") })
+        Text("🏭 Idle Factory", style = MaterialTheme.typography.headlineMedium)
+        OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true)
         OutlinedTextField(
             password, { password = it },
-            label = { Text("Mot de passe") },
+            label = { Text("Password") },
+            singleLine = true,
             visualTransformation = PasswordVisualTransformation()
         )
-        Button(onClick = { submit(false) }) { Text("Se connecter") }
-        TextButton(onClick = { submit(true) }) { Text("Créer un compte") }
+        Button(onClick = { submit(false) }) { Text("Log in") }
+        TextButton(onClick = { submit(true) }) { Text("Create an account") }
         Text(error, color = MaterialTheme.colorScheme.error)
     }
 }

@@ -5,22 +5,25 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
 
+data class Score(val uid: String, val username: String, val score: Long)
+
 class LeaderboardRepository {
     private val scores = Firebase.firestore.collection("leaderboard")
 
-    fun sendScore(pseudo: String, score: Long) {
+    fun sendScore(username: String, score: Long) {
         val uid = Firebase.auth.currentUser?.uid ?: return
-        scores.document(uid).set(mapOf("pseudo" to pseudo, "score" to score))
+        scores.document(uid).set(mapOf("username" to username, "score" to score))
     }
 
-    fun loadTop10(onResult: (List<Pair<String, Long>>) -> Unit) {
+    fun loadTop10(onSuccess: (List<Score>) -> Unit, onError: () -> Unit) {
         scores.orderBy("score", Query.Direction.DESCENDING)
             .limit(10)
             .get()
             .addOnSuccessListener { result ->
-                onResult(result.map {
-                    (it.getString("pseudo") ?: "?") to (it.getLong("score") ?: 0L)
+                onSuccess(result.documents.map {
+                    Score(it.id, it.getString("username") ?: it.getString("pseudo") ?: "?", it.getLong("score") ?: 0L)
                 })
             }
+            .addOnFailureListener { onError() }
     }
 }
