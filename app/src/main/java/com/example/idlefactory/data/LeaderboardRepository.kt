@@ -5,12 +5,12 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
 
-data class Score(val uid: String, val username: String, val score: Long)
+data class Score(val uid: String, val username: String, val score: Double)
 
 class LeaderboardRepository {
     private val scores = Firebase.firestore.collection("leaderboard")
 
-    fun sendScore(username: String, score: Long) {
+    fun sendScore(username: String, score: Double) {
         val uid = Firebase.auth.currentUser?.uid ?: return
         scores.document(uid).set(mapOf("username" to username, "score" to score))
     }
@@ -21,7 +21,7 @@ class LeaderboardRepository {
             .get()
             .addOnSuccessListener { result ->
                 onSuccess(result.documents.map {
-                    Score(it.id, it.getString("username") ?: it.getString("pseudo") ?: "?", it.getLong("score") ?: 0L)
+                    Score(it.id, it.getString("username") ?: it.getString("pseudo") ?: "?", it.getDouble("score") ?: 0.0)
                 })
             }
             .addOnFailureListener { onError() }

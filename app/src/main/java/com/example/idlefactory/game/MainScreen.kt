@@ -38,6 +38,12 @@ fun MainScreen(vm: GameViewModel, onLogout: () -> Unit) {
         return
     }
 
+    // Between two runs, only the skill tree is shown.
+    if (s.ascending) {
+        SkillTreeScreen(vm)
+        return
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar {

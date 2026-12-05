@@ -5,6 +5,8 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 private const val BLUEPRINT_UNIT = 100_000.0
+// Upper limit of every amount, safely below what a Double can hold.
+private const val MAX_AMOUNT = 1e300
 const val BLUEPRINT_BONUS_PERCENT = 10
 
 /** production is the amount per second for one building (0 for upgrades). */
@@ -34,39 +36,114 @@ enum class Item(
 
 data class GameState(
     val username: String = "",
-    val money: Long = 0,
-    val totalEarned: Long = 0,   // lifetime earnings, used as the score
+    val money: Double = 0.0,
+    val totalEarned: Double = 0.0,   // lifetime earnings, used as the score
     val owned: Map<Item, Int> = emptyMap(),
-    val blueprints: Long = 0,    // permanent bonus earned through rebirths
+    val blueprints: Double = 0.0,  // permanent bonus earned through rebirths
     val rebirths: Int = 0,
-    val fraction: Double = 0.0   // cents waiting to become a full dollar
+    val skills: Set<Skill> = emptySet(),
+    val ascending: Boolean = false,  // true while choosing skills, between two runs
+    val veilBroken: Boolean = false
 ) {
     fun count(item: Item): Int = owned[item] ?: 0
 
+    fun has(skill: Skill): Boolean = skill in skills
+
+    val veilActive: Boolean get() = has(Skill.GLASS_VEIL) && !veilBroken
+
     private val multiplier: Double
-        get() = 2.0.pow(count(Item.OVERCLOCK)) *
-                (1 + blueprints * BLUEPRINT_BONUS_PERCENT / 100.0)
+        get() {
+            var m = 2.0.pow(count(Item.OVERCLOCK)) *
+                    (1 + blueprints * BLUEPRINT_BONUS_PERCENT / 100.0)
+            if (has(Skill.RUBBER_DUCK)) m *= 1.13
+            if (has(Skill.FACTORY_CATS)) m *= 1 + 0.02 * rebirths
+            if (has(Skill.PIZZA_FRIDAY)) m *= 2
+            if (veilActive) m *= 3
+            if (has(Skill.SINGULARITY)) m *= 5
+            return m
+        }
+
+    private fun production(item: Item): Double {
+        val boost = when {
+            item == Item.MACHINE && has(Skill.OLD_RELIABLE) -> 20
+            item == Item.ROBOT && has(Skill.ROBOT_DISCO) -> 7
+            else -> 1
+        }
+        return item.production.toDouble() * boost * count(item)
+    }
 
     val perSecond: Double
-        get() = Item.entries.sumOf { it.production.toDouble() * count(it) } *
-                (1 + 0.5 * count(Item.TURBO)) * multiplier
+        get() = Item.entries.sumOf { production(it) } *
+                (1 + 0.5 * count(Item.TURBO)) * multiplier.coerceAtMost(MAX_AMOUNT)
+
+    private val clickBoost: Int
+        get() = when {
+            has(Skill.ESPRESSO) -> 40
+            has(Skill.CLICK_3) -> 15
+            has(Skill.CLICK_2) -> 5
+            has(Skill.CLICK_1) -> 2
+            else -> 1
+        }
 
     val perClick: Double
-        get() = (1 + count(Item.BETTER_TOOLS)) * multiplier +
-                perSecond * 0.02 * count(Item.POWER_GLOVES)
+        get() = ((1 + count(Item.BETTER_TOOLS)) * multiplier +
+                perSecond * 0.02 * count(Item.POWER_GLOVES)) * clickBoost
 
-    fun cost(item: Item): Long = (item.baseCost * item.growth.pow(count(item))).toLong()
+    val startMoney: Long
+        get() = when {
+            has(Skill.SEED_3) -> 1_000_000
+            has(Skill.SEED_2) -> 1_000
+            has(Skill.SEED_1) -> 100
+            else -> 0
+        }
 
-    fun earn(amount: Double): GameState {
-        val total = fraction + amount
-        val whole = floor(total)
-        val gained = whole.toLong()
-        return copy(
-            money = money.saturatedAdd(gained),
-            totalEarned = totalEarned.saturatedAdd(gained),
-            fraction = total - whole
-        )
+    private fun freeCount(item: Item): Int = when {
+        item == Item.MACHINE && has(Skill.STARTER_KIT) -> 10
+        item == Item.ROBOT && has(Skill.STARTER_CREW) -> 5
+        else -> 0
     }
+
+    private fun discount(item: Item): Int = when {
+        !item.isBuilding -> if (has(Skill.BLACK_FRIDAY)) 25 else 0
+        has(Skill.CLEARANCE) -> 60
+        has(Skill.DISCOUNT_3) -> 50
+        has(Skill.DISCOUNT_2) -> 25
+        has(Skill.DISCOUNT_1) -> 10
+        else -> 0
+    }
+
+    val offlineLimitSeconds: Long
+        get() = 3600L * when {
+            has(Skill.OFFLINE_4) -> 168
+            has(Skill.OFFLINE_3) -> 72
+            has(Skill.OFFLINE_2) -> 24
+            has(Skill.OFFLINE_1) -> 12
+            else -> 8
+        }
+
+    // Spending Blueprints does not reduce the production bonus.
+    val availableBlueprints: Double
+        get() = blueprints - skills.sumOf { it.cost }
+
+    fun canUnlock(skill: Skill): Boolean =
+        ascending && skill !in skills &&
+                (skill.parent == null || skill.parent in skills) &&
+                availableBlueprints >= skill.cost
+
+    fun unlock(skill: Skill): GameState =
+        if (canUnlock(skill)) copy(skills = skills + skill) else this
+
+    fun cost(item: Item): Double {
+        // Free starting buildings do not raise the price.
+        val bought = (count(item) - freeCount(item)).coerceAtLeast(0)
+        val price = item.baseCost * item.growth.pow(bought) * (100 - discount(item)) / 100
+        return floor(price)
+    }
+
+    fun earn(amount: Double): GameState = copy(
+        money = (money + amount).coerceAtMost(MAX_AMOUNT),
+        totalEarned = (totalEarned + amount).coerceAtMost(MAX_AMOUNT)
+    )
 
     fun buy(item: Item): GameState {
         val price = cost(item)
@@ -74,29 +151,36 @@ data class GameState(
         return copy(money = money - price, owned = owned + (item to count(item) + 1))
     }
 
-    private val potentialBlueprints: Long
-        get() = sqrt(totalEarned / BLUEPRINT_UNIT).toLong()
+    private val potentialBlueprints: Double
+        get() = floor(sqrt(totalEarned / BLUEPRINT_UNIT))
 
-    val pendingBlueprints: Long
-        get() = (potentialBlueprints - blueprints).coerceAtLeast(0)
+    val pendingBlueprints: Double
+        get() = (potentialBlueprints - blueprints).coerceAtLeast(0.0)
 
     /** Lifetime earnings required to get one more blueprint. */
-    val nextBlueprintAt: Long
+    val nextBlueprintAt: Double
         get() {
             val next = maxOf(potentialBlueprints, blueprints) + 1
-            return (next.toDouble() * next * BLUEPRINT_UNIT).toLong()
+            return next * next * BLUEPRINT_UNIT
         }
 
+    /** Ends the current run and opens the skill tree. */
     fun rebirth(): GameState {
-        if (pendingBlueprints == 0L) return this
+        if (pendingBlueprints < 1) return this
         return GameState(
             username = username,
+            skills = skills,
             totalEarned = totalEarned,
             blueprints = blueprints + pendingBlueprints,
-            rebirths = rebirths + 1
+            rebirths = rebirths + 1,
+            ascending = true
         )
     }
-}
 
-private fun Long.saturatedAdd(other: Long): Long =
-    if (other > Long.MAX_VALUE - this) Long.MAX_VALUE else this + other
+    /** Closes the skill tree and starts the next run. */
+    fun startRun(): GameState {
+        if (!ascending) return this
+        val free = Item.entries.associateWith { freeCount(it) }.filterValues { it > 0 }
+        return copy(ascending = false, money = startMoney.toDouble(), owned = free)
+    }
+}

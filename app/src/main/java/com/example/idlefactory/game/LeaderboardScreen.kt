@@ -34,7 +34,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     Row(Modifier.padding(16.dp)) {
                         val weight = if (entry.uid == myUid) FontWeight.Bold else FontWeight.Normal
                         Text("${index + 1}. ${entry.username}", Modifier.weight(1f), fontWeight = weight)
-                        Text("${formatNumber(entry.score)} $", fontWeight = weight)
+                        Text("${formatNumber(kotlin.math.floor(entry.score))} $", fontWeight = weight)
                     }
                 }
             }

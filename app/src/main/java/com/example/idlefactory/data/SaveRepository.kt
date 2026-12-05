@@ -5,11 +5,14 @@ import com.google.firebase.firestore.firestore
 
 data class SaveData(
     val username: String,
-    val money: Long,
-    val totalEarned: Long,
+    val money: Double,
+    val totalEarned: Double,
     val owned: Map<String, Int>,
-    val blueprints: Long,
+    val blueprints: Double,
     val rebirths: Int,
+    val skills: List<String>,
+    val ascending: Boolean,
+    val veilBroken: Boolean,
     val lastSaved: Long
 )
 
@@ -33,6 +36,9 @@ class SaveRepository {
                 "owned" to data.owned,
                 "blueprints" to data.blueprints,
                 "rebirths" to data.rebirths,
+                "skills" to data.skills,
+                "ascending" to data.ascending,
+                "veilBroken" to data.veilBroken,
                 "lastSaved" to data.lastSaved
             )
         )
@@ -46,6 +52,7 @@ class SaveRepository {
                     onSuccess(null)
                 } else {
                     fun long(key: String) = doc.getLong(key) ?: 0L
+                    fun number(key: String) = doc.getDouble(key) ?: 0.0
                     val saved = doc.get("owned") as? Map<*, *>
                     val owned = if (saved != null) {
                         saved.entries.associate {
@@ -57,11 +64,15 @@ class SaveRepository {
                     onSuccess(
                         SaveData(
                             username = doc.getString("username") ?: doc.getString("pseudo") ?: "",
-                            money = long("money"),
-                            totalEarned = long("totalEarned"),
+                            money = number("money"),
+                            totalEarned = number("totalEarned"),
                             owned = owned,
-                            blueprints = long("blueprints"),
+                            blueprints = number("blueprints"),
                             rebirths = long("rebirths").toInt(),
+                            skills = (doc.get("skills") as? List<*>)?.map { it.toString() }
+                                ?: emptyList(),
+                            ascending = doc.getBoolean("ascending") ?: false,
+                            veilBroken = doc.getBoolean("veilBroken") ?: false,
                             lastSaved = long("lastSaved")
                         )
                     )
