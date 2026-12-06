@@ -164,6 +164,15 @@ data class GameState(
             return next * next * BLUEPRINT_UNIT
         }
 
+    /** Progress (0..1) toward the next Blueprint. */
+    val blueprintProgress: Double
+        get() {
+            val base = maxOf(potentialBlueprints, blueprints)
+            val low = base * base * BLUEPRINT_UNIT
+            val high = (base + 1) * (base + 1) * BLUEPRINT_UNIT
+            return ((totalEarned - low) / (high - low)).coerceIn(0.0, 1.0)
+        }
+
     /** Ends the current run and opens the skill tree. */
     fun rebirth(): GameState {
         if (pendingBlueprints < 1) return this

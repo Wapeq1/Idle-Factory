@@ -24,7 +24,8 @@ data class BonusState(
     val gearSeconds: Long = 0,
     val frenzySeconds: Long = 0,
     val message: String = "",
-    val messageSeconds: Long = 0
+    val messageSeconds: Long = 0,
+    val messageId: Long = 0
 )
 
 enum class LoadStatus { LOADING, READY, ERROR }
@@ -160,7 +161,9 @@ class GameViewModel : ViewModel() {
     }
 
     private fun showMessage(text: String) =
-        _bonus.update { it.copy(message = text, messageSeconds = MESSAGE_SECONDS) }
+        _bonus.update {
+            it.copy(message = text, messageSeconds = MESSAGE_SECONDS, messageId = it.messageId + 1)
+        }
 
     fun tapGear() {
         if (_bonus.value.gearSeconds == 0L) return
@@ -177,7 +180,8 @@ class GameViewModel : ViewModel() {
         }
     }
 
-    fun produce() {
+    /** Returns the amount earned by this click. */
+    fun produce(): Double {
         val s = _state.value
         var amount = s.perClick
         if (_bonus.value.frenzySeconds > 0) amount *= frenzyMultiplier(s)
@@ -188,6 +192,7 @@ class GameViewModel : ViewModel() {
         val breaks = s.veilActive && (!s.has(Skill.TOUGH_VEIL) || Random.nextInt(10) == 0)
         if (breaks) showMessage("Your Glass Veil shattered!")
         _state.update { it.earn(amount).copy(veilBroken = it.veilBroken || breaks) }
+        return amount
     }
 
     fun buy(item: Item) = _state.update { it.buy(item) }
